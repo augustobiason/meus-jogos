@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <script>const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSEqpb66M3cnFdffuaBK_0pSXoUh4DvdLouY7yWIp9C7wB_WXSfsacSgFVGs8rsQA-wXZqs83QfN3Ze/pub?gid=0&single=true&output=csv";</script>
+<link rel="icon" type="image/png" href="Escudo_do_SPFC_1985-1991.png">
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meus jogos • São Paulo</title>
-<link rel="icon" type="image/png" href="Escudo_do_SPFC_1985-1991.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -56,7 +56,7 @@
 
   <!-- ABA 1 -->
   <section id="t1" class="space-y-8">
-    <button id="boxArt" class="w-full text-left rounded-xl p-4 bg-white shadow-sm flex items-center justify-between gap-3" style="border-left:4px solid var(--red)"></button>
+    <div id="resumoGeral"></div>
     <div id="proxCard"></div>
     <div>
       <h2 class="disp text-2xl font-bold mb-3">Últimos 10 jogos</h2>
@@ -91,12 +91,13 @@
 
   <!-- ABA 2 -->
   <section id="t2" class="hidden space-y-8">
+    <div class="flex items-center gap-2"><label for="selAno" class="text-sm font-semibold">Período</label><select id="selAno" class="border border-slate-300 rounded-lg px-3 py-2 bg-white text-sm"></select></div>
     <div class="grid gap-4 md:grid-cols-3">
-      <div class="bg-white rounded-xl p-4 shadow-sm"><h3 class="disp text-xl font-bold mb-2">Vitórias, empates e derrotas</h3><div class="h-52"><canvas id="chVed"></canvas></div><div id="vedNums" class="grid grid-cols-3 text-center mt-3"></div></div>
-      <div class="bg-white rounded-xl p-4 shadow-sm md:col-span-2"><h3 class="disp text-xl font-bold mb-2">Aproveitamento por ano</h3><div class="h-64"><canvas id="chAno"></canvas></div></div>
+      <div id="cardVed" class="bg-white rounded-xl p-4 shadow-sm"><h3 class="disp text-xl font-bold mb-2">Vitórias, empates e derrotas</h3><div class="h-52"><canvas id="chVed"></canvas></div><div id="vedNums" class="grid grid-cols-3 text-center mt-3"></div></div>
+      <div id="cardAnoChart" class="bg-white rounded-xl p-4 shadow-sm md:col-span-2"><h3 class="disp text-xl font-bold mb-2">Aproveitamento por ano</h3><div class="h-64"><canvas id="chAno"></canvas></div></div>
     </div>
     <div id="curiosidades"></div>
-    <div class="bg-white rounded-xl p-4 shadow-sm"><h3 class="disp text-2xl font-bold mb-3">Estatísticas por ano</h3><div id="porAno" class="scroll-x"></div></div>
+    <div id="blocoAno" class="bg-white rounded-xl p-4 shadow-sm"><h3 class="disp text-2xl font-bold mb-3">Estatísticas por ano</h3><div id="porAno" class="scroll-x"></div></div>
     <div class="bg-white rounded-xl p-4 shadow-sm"><h3 class="disp text-2xl font-bold mb-3">Artilheiros</h3><div id="artilheiros"></div></div>
     <div id="rankings" class="space-y-4"></div>
     <div class="bg-white rounded-xl p-4 shadow-sm"><h3 class="disp text-2xl font-bold mb-3">Dias da semana</h3><div id="porDia" class="scroll-x"></div></div>
@@ -134,6 +135,7 @@ const DEMO = `Data,Time1,GP,GC,Time2,Result,Gol1,Gol2,Gol3,Gol4,Campeonato,Rodad
 // ============ UTILS ============
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const spfc = n => /^s[ãa]o paulo$/i.test((n || '').trim()) ? 'SPFC' : n;
 const fmtD = d => d.toLocaleDateString('pt-BR');
 const fmtN = n => Number(n).toLocaleString('pt-BR');
 const pct = n => (isNaN(n) ? '–' : n.toFixed(1).replace('.', ',') + '%');
@@ -208,7 +210,7 @@ function groupBy(arr, fn){
 const groupStats = (arr, fn) => [...groupBy(arr, fn)].map(([k, a]) => ({k, ...stats(a)}));
 
 // ============ ESTADO ============
-let G = [], UP = [], page = 0, filtro = '';
+let G = [], GS = [], UP = [], anoSel = '', page = 0, filtro = '';
 const rankSort = {};
 let charts = {};
 
@@ -239,7 +241,7 @@ async function load(){
 function renderAll(){
   const s = stats(G);
   $('resumo').textContent = `${s.j} jogos · ${s.v}V ${s.e}E ${s.d}D · ${pct(s.ap)} de aproveitamento`;
-  stack = []; drawModal(); buildScorers(); renderArtBox(); renderProx(); renderUltimos(); renderHoje(); renderAdv(); renderTabela();
+  stack = []; drawModal(); buildScorers(); renderResumo(); renderAnos(); renderProx(); renderUltimos(); renderHoje(); renderAdv(); renderTabela();
   if (!$('t2').classList.contains('hidden')) renderStats();
 }
 
@@ -319,7 +321,7 @@ function renderTabela(){
   $('tabJogos').innerHTML = `<thead class="text-left text-slate-500 border-b"><tr>${['Data','Jogo','Placar','Campeonato','Estádio','C/F','Público','Companhia'].map(h => `<th class="py-2 pr-3 font-semibold">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(x => `<tr class="border-b border-slate-100 cursor-pointer hover:bg-slate-50" data-game="${x.id}">
       <td class="py-2 pr-3 whitespace-nowrap">${fmtD(x.d)}</td>
-      <td class="pr-3">${esc(x.t1)} x ${esc(x.t2)}</td>
+      <td class="pr-3">${esc(spfc(x.t1))} x ${esc(spfc(x.t2))}</td>
       <td class="pr-3 font-bold whitespace-nowrap">${badge(x.r)} ${x.gp} × ${x.gc}</td>
       <td class="pr-3">${esc(x.camp)}${x.fase ? ' <span class="text-slate-400">· ' + esc(x.fase) + '</span>' : ''}</td>
       <td class="pr-3">${esc(x.est)}</td><td class="pr-3">${esc(x.cf)}</td>
@@ -347,14 +349,25 @@ function rankBlock(id, title, list){
     <div class="scroll-x">${statTable(title.replace(/^.*por /i,''), sorted, 5, false, id)}</div></div>`;
 }
 
+const gs = () => anoSel ? G.filter(x => String(x.d.getFullYear()) === anoSel) : G;
+function renderAnos(){
+  const ys = [...new Set(G.map(x => x.d.getFullYear()))].sort((a,b) => b - a);
+  if (!ys.map(String).includes(anoSel)) anoSel = '';
+  $('selAno').innerHTML = '<option value="">Geral (todos os anos)</option>' + ys.map(y => `<option value="${y}">${y}</option>`).join('');
+  $('selAno').value = anoSel;
+}
 function renderStats(){
-  const ano = groupStats(G, x => x.d.getFullYear()).sort((a,b) => a.k - b.k);
+  GS = gs(); buildScorers(GS);
+  const geral = anoSel === '';
+  ['blocoAno','cardAnoChart'].forEach(id => $(id).classList.toggle('hidden', !geral));
+  $('cardVed').classList.toggle('md:col-span-3', !geral);
+  const ano = groupStats(GS, x => x.d.getFullYear()).sort((a,b) => a.k - b.k);
   $('porAno').innerHTML = statTable('Ano', ano, 5, true, 'ano');
 
-  const dia = groupStats(G, x => x.d.getDay()).sort((a,b) => b.j - a.j || a.k - b.k).map(s => ({...s, k: DIAS[s.k]}));
+  const dia = groupStats(GS, x => x.d.getDay()).sort((a,b) => b.j - a.j || a.k - b.k).map(s => ({...s, k: DIAS[s.k]}));
   $('porDia').innerHTML = statTable('Dia', dia, 3, false, 'dia');
 
-  const camp = groupStats(G, x => x.camp), adv = groupStats(G, x => x.t2), uf = groupStats(G, x => x.uf), pais = groupStats(G, x => x.pais);
+  const camp = groupStats(GS, x => x.camp), adv = groupStats(GS, x => x.t2), uf = groupStats(GS, x => x.uf), pais = groupStats(GS, x => x.pais);
   $('rankings').innerHTML = rankBlock('camp','Por Campeonato',camp) + rankBlock('adv','Por Adversário',adv) + rankBlock('uf','Adversários por Estado',uf) + rankBlock('pais','Adversários por País',pais);
   window._rk = {camp, adv, uf, pais};
 
@@ -377,13 +390,13 @@ function renderCuriosidades(){
     cards.push({t, h:`<div class="bg-white rounded-xl p-4 shadow-sm"><div${gm(f)} class="${cur(f)}"><div class="text-xs text-slate-500">${t}</div><div class="disp text-2xl font-bold leading-tight mt-1">${f.v}</div><div class="text-xs text-slate-500 mt-0.5">${f.s || ''}</div></div>${more}</div>`});
   };
   const jg = s => `${s.j} ${s.j === 1 ? 'jogo' : 'jogos'}`, apS = s => `${pct(s.ap)} em ${jg(s)}${s.low ? ' · poucos jogos' : ''}`;
-  add('Estádio mais visitado', groupStats(G, x => x.est).sort((a,b) => b.j - a.j).map(s => ({v:esc(s.k), s:jg(s), fk:'est', fv:s.k})));
-  add('Técnico com melhor aproveitamento', rankAp(groupStats(G, x => x.tec), MIN_JOGOS_RANKING).map(s => ({v:esc(s.k), s:apS(s), fk:'tec', fv:s.k})));
-  const comp = groupStats(G, x => x.comp);
+  add('Estádio mais visitado', groupStats(GS, x => x.est).sort((a,b) => b.j - a.j).map(s => ({v:esc(s.k), s:jg(s), fk:'est', fv:s.k})));
+  add('Técnico com melhor aproveitamento', rankAp(groupStats(GS, x => x.tec), MIN_JOGOS_RANKING).map(s => ({v:esc(s.k), s:apS(s), fk:'tec', fv:s.k})));
+  const comp = groupStats(GS, x => x.comp);
   add('Companhia mais frequente', [...comp].sort((a,b) => b.j - a.j).map(s => ({v:esc(s.k), s:jg(s) + ' juntos', fk:'comp', fv:s.k})));
   const sorte = comp.filter(x => x.j >= MIN_JOGOS_COMPANHIA).sort((a,b) => b.ap - a.ap || b.j - a.j); // empate: mais jogos
   add('Companhia que dá mais sorte', sorte.length ? sorte.map(s => ({v:esc(s.k), s:apS(s), fk:'comp', fv:s.k})) : [{v:'Sem dados suficientes', s:`Nenhuma companhia com ${MIN_JOGOS_COMPANHIA} jogos ou mais`}]);
-  const P = G.filter(x => x.pub > 0);
+  const P = GS.filter(x => x.pub > 0);
   if (P.length){
     const avg = a => Math.round(a.reduce((t,x) => t + x.pub, 0) / a.length);
     const porEst = [...groupBy(P, x => x.est)].map(([k, a]) => ({k, m:avg(a), n:a.length})).sort((a,b) => b.m - a.m);
@@ -391,13 +404,13 @@ function renderCuriosidades(){
     add('Maior público presenciado', [...P].sort((a,b) => b.pub - a.pub).map(x => ({v:fmtN(x.pub), s:gSub(x), g:x.id})));
     add('Menor público presenciado', [...P].sort((a,b) => a.pub - b.pub).map(x => ({v:fmtN(x.pub), s:gSub(x), g:x.id})));
   }
-  add('Maior goleada', G.filter(x => x.r === 'V').sort((a,b) => (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp).map(x => ({v:`${x.gp} × ${x.gc}`, s:gSub(x), g:x.id})));
+  add('Maior goleada', GS.filter(x => x.r === 'V').sort((a,b) => (b.gp - b.gc) - (a.gp - a.gc) || b.gp - a.gp).map(x => ({v:`${x.gp} × ${x.gc}`, s:gSub(x), g:x.id})));
   $('curiosidades').innerHTML = `<h2 class="disp text-2xl font-bold mb-3">Raio-X</h2><div class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start">${cards.sort((a,b) => ORDEM.indexOf(a.t) - ORDEM.indexOf(b.t)).map(c => c.h).join('')}</div>`;
 }
 
 function renderCharts(ano){
-  Object.values(charts).forEach(c => c.destroy());
-  charts.ano = new Chart($('chAno'), {
+  Object.values(charts).forEach(c => c && c.destroy());
+  charts.ano = anoSel ? null : new Chart($('chAno'), {
     type:'bar',
     data:{labels:ano.map(a => a.k), datasets:[
       {type:'bar', label:'Jogos', data:ano.map(a => a.j), backgroundColor:'#cfcfcf', borderRadius:3, yAxisID:'y', order:2},
@@ -408,7 +421,7 @@ function renderCharts(ano){
       scales:{y:{beginAtZero:true, position:'left', ticks:{precision:0}, title:{display:true, text:'Jogos'}},
         y1:{min:0, max:100, position:'right', grid:{drawOnChartArea:false}, title:{display:true, text:'Aproveitamento (%)'}}}}
   });
-  const s = stats(G);
+  const s = stats(GS);
   $('vedNums').innerHTML = [['V',s.v,'Vitórias'],['E',s.e,'Empates'],['D',s.d,'Derrotas']].map(([r,n,t]) => `<div><div class="disp text-3xl font-bold" style="color:${RC[r]}">${n}</div><div class="text-xs text-slate-500">${t} · ${pct(n / s.j * 100)}</div></div>`).join('') + `<div class="col-span-3 mt-3 pt-3 border-t border-slate-100"><div class="disp text-3xl font-bold">${pct(s.ap)}</div><div class="text-xs text-slate-500">Aproveitamento geral · ${s.v * 3 + s.e} de ${s.j * 3} pontos</div></div>`;
   charts.ved = new Chart($('chVed'), {
     type:'doughnut',
@@ -420,9 +433,9 @@ function renderCharts(ano){
 // ============ ARTILHEIROS, MODAL E DETALHES ============
 const SC = new Map();
 let stack = [];
-function buildScorers(){
+function buildScorers(L = G){
   SC.clear();
-  G.forEach(x => {
+  L.forEach(x => {
     const per = {};
     x.gols.forEach(n => { const k = n.toLowerCase(); per[k] = (per[k] || 0) + 1; if (!SC.has(k)) SC.set(k, {n, c:0, games:[]}); SC.get(k).c++; });
     Object.keys(per).forEach(k => SC.get(k).games.push({g:x, c:per[k]}));
@@ -438,11 +451,20 @@ function artList(limit, pv){
   const btn = pv && l.length > pv ? `<button data-toggle data-label="Ver todos (${l.length})" class="text-xs font-semibold mt-2" style="color:var(--red)">Ver todos (${l.length})</button>` : '';
   return `<div class="xp">${items}${btn}</div>`;
 }
-function renderArtBox(){
-  const t = scorers()[0];
-  $('boxArt').classList.toggle('hidden', !t);
-  if (t) $('boxArt').innerHTML = `<div><div class="text-xs text-slate-500">Artilheiro</div><div class="disp text-3xl font-bold leading-tight">${esc(t.n)}</div>
-    <div class="text-sm text-slate-600">${t.c} gols em ${t.games.length} jogos</div></div><span class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 shrink-0">Ver todos</span>`;
+function renderResumo(){
+  const u = f => new Set(G.map(f).filter(Boolean).map(v => v.toLowerCase())).size;
+  const st = stats(G);
+  const ic = p => `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const tile = (icon, n, t, sub, cls = '') => `<div class="rounded-lg bg-slate-50 p-3 ${cls}"><div style="color:var(--red)">${ic(icon)}</div><div class="disp text-3xl font-bold leading-none mt-2">${typeof n === 'number' ? fmtN(n) : n}</div><div class="text-xs text-slate-500 mt-1">${t}</div>${sub ? `<div class="text-[11px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`;
+  $('resumoGeral').innerHTML = `<div class="bg-white rounded-xl p-4 shadow-sm" style="border-left:4px solid var(--red)"><h2 class="disp text-xl font-bold mb-3">Resumo geral</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+    ${tile('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>', st.j, 'Partidas')}
+    ${tile('<circle cx="12" cy="12" r="9"/><path d="M12 8l3.5 2.5-1.3 4.1H9.8L8.5 10.5z"/>', st.gp + st.gc, 'Gols presenciados', `${st.gp} pró · ${st.gc} contra`)}
+    ${tile('<path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/>', u(x => x.est), 'Estádios')}
+    ${tile('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>', u(x => x.pais), 'Países')}
+    ${tile('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>', u(x => x.t2), 'Adversários')}
+    ${tile('<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>', pct(st.ap), 'Aproveitamento', `${st.v * 3 + st.e} de ${st.j * 3} pontos`)}
+    </div></div>`;
 }
 const gameRow = (x, extra) => `<button data-game="${x.id}" class="w-full text-left py-2 px-1 border-b border-slate-100 hover:bg-slate-50 flex gap-3 items-center">
   ${badge(x.r)}
@@ -453,11 +475,12 @@ function viewScorers(){
   const l = scorers(), tot = l.reduce((a,x) => a + x.c, 0);
   return {title:'Todos os artilheiros', html:`<p class="text-sm text-slate-500 mb-2">${l.length} jogadores, ${tot} gols. Toque em um nome para ver os jogos.</p>${artList(1e9)}`};
 }
-function viewPlayer(k){
-  const s = SC.get(k);
-  if (!s) return {title:'Jogador', html:'<p class="text-sm">Jogador não encontrado.</p>'};
-  return {title:s.n, html:`<p class="text-sm text-slate-500 mb-2">${s.c} gols em ${s.games.length} jogos. Toque em uma partida para ver os detalhes.</p>
-    ${s.games.map(o => gameRow(o.g, o.c + (o.c > 1 ? ' gols' : ' gol'))).join('')}`};
+function viewPlayer(k, y){
+  const l = G.filter(x => (!y || String(x.d.getFullYear()) === y) && x.gols.some(n => n.toLowerCase() === k));
+  if (!l.length) return {title:'Jogador', html:'<p class="text-sm">Jogador não encontrado.</p>'};
+  const cnt = x => x.gols.filter(n => n.toLowerCase() === k).length, tot = l.reduce((a,x) => a + cnt(x), 0);
+  return {title:l[0].gols.find(n => n.toLowerCase() === k), html:`<p class="text-sm text-slate-500 mb-2">${tot} gols em ${l.length} jogos${y ? ' em ' + y : ''}. Toque em uma partida para ver os detalhes.</p>
+    ${l.map(x => gameRow(x, cnt(x) + (cnt(x) > 1 ? ' gols' : ' gol'))).join('')}`};
 }
 function viewGame(id){
   const x = G[id];
@@ -477,10 +500,10 @@ function viewGame(id){
 }
 const FK = {comp:(x,v) => x.comp.includes(v), est:(x,v) => x.est === v, tec:(x,v) => x.tec === v, adv:(x,v) => x.t2 === v, ano:(x,v) => String(x.d.getFullYear()) === v, camp:(x,v) => x.camp === v, uf:(x,v) => x.uf === v, pais:(x,v) => x.pais === v, dia:(x,v) => DIAS[x.d.getDay()] === v};
 const FL = {comp:'Companhia', est:'Estádio', tec:'Técnico', adv:'Adversário', ano:'Ano', camp:'Campeonato', uf:'Estado do adversário', pais:'País do adversário', dia:'Dia da semana'};
-function viewList(k, v){
-  const l = G.filter(x => FK[k](x, v)), st = stats(l);
+function viewList(k, v, y){
+  const l = G.filter(x => FK[k](x, v) && (!y || String(x.d.getFullYear()) === y)), st = stats(l);
   const box = (t, n, c) => `<div class="rounded-lg bg-slate-50 p-2 text-center"><div class="disp text-xl font-bold" ${c ? `style="color:${c}"` : ''}>${n}</div><div class="text-[11px] text-slate-500">${t}</div></div>`;
-  return {title:v, html:`<p class="text-xs text-slate-500 mb-2">${FL[k]} · ${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}</p>
+  return {title:v, html:`<p class="text-xs text-slate-500 mb-2">${FL[k]}${y ? ' · ' + y : ''} · ${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}</p>
     <div class="grid grid-cols-4 gap-2 mb-3">${box('Vitórias', st.v, RC.V)}${box('Empates', st.e, RC.E)}${box('Derrotas', st.d, RC.D)}${box('Aprov.', pct(st.ap))}</div>${l.map(x => gameRow(x)).join('')}`};
 }
 function go(v){ stack.push(v); drawModal(); }
@@ -490,7 +513,7 @@ function drawModal(){
   document.body.style.overflow = v ? 'hidden' : '';
   if (!v) return;
   $('mBack').classList.toggle('hidden', stack.length < 2);
-  const r = v.t === 'game' ? viewGame(v.id) : v.t === 'player' ? viewPlayer(v.k) : v.t === 'list' ? viewList(v.k, v.v) : viewScorers();
+  const r = v.t === 'game' ? viewGame(v.id) : v.t === 'player' ? viewPlayer(v.k, v.y) : v.t === 'list' ? viewList(v.k, v.v, v.y) : viewScorers();
   $('mTitle').textContent = r.title; $('mBody').innerHTML = r.html; $('mBody').scrollTop = 0;
 }
 document.addEventListener('click', e => {
@@ -498,9 +521,8 @@ document.addEventListener('click', e => {
   if (t){ const box = t.closest('.xp'), on = box.dataset.open !== '1'; box.dataset.open = on ? '1' : '';
     box.querySelectorAll('.extra').forEach(el => el.classList.toggle('hidden', !on)); t.textContent = on ? 'Mostrar menos' : t.dataset.label; return; }
   const g = e.target.closest('[data-game]'); if (g) return go({t:'game', id:+g.dataset.game});
-  const p = e.target.closest('[data-player]'); if (p) return go({t:'player', k:p.dataset.player});
-  const f = e.target.closest('[data-filter]'); if (f) return go({t:'list', k:f.dataset.filter, v:f.dataset.val});
-  if (e.target.closest('#boxArt')) return go({t:'scorers'});
+  const p = e.target.closest('[data-player]'); if (p) return go({t:'player', k:p.dataset.player, y:e.target.closest('#t2') ? anoSel : ''});
+  const f = e.target.closest('[data-filter]'); if (f) return go({t:'list', k:f.dataset.filter, v:f.dataset.val, y:e.target.closest('#t2') ? anoSel : ''});
   if (e.target === $('modal') || e.target.closest('#mClose')){ stack = []; drawModal(); }
   else if (e.target.closest('#mBack')){ stack.pop(); drawModal(); }
 });
@@ -516,6 +538,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
   if (b.dataset.tab === 't2' && G.length) renderStats();
   window.scrollTo({top:0});
 }));
+$('selAno').addEventListener('change', e => { anoSel = e.target.value; renderStats(); });
 $('reload').addEventListener('click', () => { const i = $('reloadIcon'); i.classList.remove('giro'); void i.getBoundingClientRect(); i.classList.add('giro'); load(); });
 $('selAdv').addEventListener('change', showRetro);
 $('busca').addEventListener('input', e => { filtro = e.target.value.trim(); page = 0; renderTabela(); });
@@ -532,5 +555,4 @@ load();
 setInterval(load, 5 * 60 * 1000); // atualiza sozinho a cada 5 minutos
 </script>
 </body>
-</html>
 </html>
