@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <script>const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSEqpb66M3cnFdffuaBK_0pSXoUh4DvdLouY7yWIp9C7wB_WXSfsacSgFVGs8rsQA-wXZqs83QfN3Ze/pub?gid=0&single=true&output=csv";</script>
-<link rel="icon" type="image/png" href="Escudo_do_SPFC_1985-1991.png">
+<link rel="icon" type="image/png" href="Escudo_do_SPFC_1985-1991.
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -135,6 +135,12 @@ const DEMO = `Data,Time1,GP,GC,Time2,Result,Gol1,Gol2,Gol3,Gol4,Campeonato,Rodad
 // ============ UTILS ============
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function obterPaisEstadio(x){
+  if (x.pais) return x.pais;                              // 1) coluna País preenchida
+  const e = (x.est || '').toLowerCase();
+  if (!e) return '';                                      // sem estádio válido
+  return e.includes('kempes') ? 'Argentina' : 'Brasil';   // 2) Kempes = Argentina; 3) padrão = Brasil
+}
 const spfc = n => /^s[ãa]o paulo$/i.test((n || '').trim()) ? 'SPFC' : n;
 const fmtD = d => d.toLocaleDateString('pt-BR');
 const fmtN = n => Number(n).toLocaleString('pt-BR');
@@ -367,8 +373,8 @@ function renderStats(){
   const dia = groupStats(GS, x => x.d.getDay()).sort((a,b) => b.j - a.j || a.k - b.k).map(s => ({...s, k: DIAS[s.k]}));
   $('porDia').innerHTML = statTable('Dia', dia, 3, false, 'dia');
 
-  const camp = groupStats(GS, x => x.camp), adv = groupStats(GS, x => x.t2), uf = groupStats(GS, x => x.uf), pais = groupStats(GS, x => x.pais);
-  $('rankings').innerHTML = rankBlock('camp','Por Campeonato',camp) + rankBlock('adv','Por Adversário',adv) + rankBlock('uf','Adversários por Estado',uf) + rankBlock('pais','Adversários por País',pais);
+  const camp = groupStats(GS, x => x.camp), adv = groupStats(GS, x => x.t2), uf = groupStats(GS, x => x.uf), pais = groupStats(GS, x => obterPaisEstadio(x));
+  $('rankings').innerHTML = rankBlock('camp','Por Campeonato',camp) + rankBlock('adv','Por Adversário',adv) + rankBlock('uf','Adversários por Estado',uf) + rankBlock('pais','Por País',pais);
   window._rk = {camp, adv, uf, pais};
 
   $('artilheiros').innerHTML = artList(15, 5);
@@ -454,16 +460,17 @@ function artList(limit, pv){
 function renderResumo(){
   const u = f => new Set(G.map(f).filter(Boolean).map(v => v.toLowerCase())).size;
   const st = stats(G);
+  const ALL = 'data-filter="todos" data-val="Todos os jogos"', GOLS = 'data-filter="gols" data-val="Jogos com gols"';
   const ic = p => `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const tile = (icon, n, t, sub, cls = '') => `<div class="rounded-lg bg-slate-50 p-3 ${cls}"><div style="color:var(--red)">${ic(icon)}</div><div class="disp text-3xl font-bold leading-none mt-2">${typeof n === 'number' ? fmtN(n) : n}</div><div class="text-xs text-slate-500 mt-1">${t}</div>${sub ? `<div class="text-[11px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`;
+  const tile = (icon, n, t, sub, cls = '', attr = '') => `<div ${attr} ${attr ? 'role="button" tabindex="0"' : ''} class="rounded-lg bg-slate-50 p-3 ${attr ? 'cursor-pointer hover:bg-slate-100 transition-colors' : ''} ${cls}"><div style="color:var(--red)">${ic(icon)}</div><div class="disp text-3xl font-bold leading-none mt-2">${typeof n === 'number' ? fmtN(n) : n}</div><div class="text-xs text-slate-500 mt-1">${t}</div>${sub ? `<div class="text-[11px] text-slate-500 mt-0.5">${sub}</div>` : ''}</div>`;
   $('resumoGeral').innerHTML = `<div class="bg-white rounded-xl p-4 shadow-sm" style="border-left:4px solid var(--red)"><h2 class="disp text-xl font-bold mb-3">Resumo geral</h2>
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-    ${tile('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>', st.j, 'Partidas')}
-    ${tile('<circle cx="12" cy="12" r="9"/><path d="M12 8l3.5 2.5-1.3 4.1H9.8L8.5 10.5z"/>', st.gp + st.gc, 'Gols presenciados', `${st.gp} pró · ${st.gc} contra`)}
-    ${tile('<path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/>', u(x => x.est), 'Estádios')}
-    ${tile('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>', u(x => x.pais), 'Países')}
-    ${tile('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>', u(x => x.t2), 'Adversários')}
-    ${tile('<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>', pct(st.ap), 'Aproveitamento', `${st.v * 3 + st.e} de ${st.j * 3} pontos`)}
+    ${tile('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>', st.j, 'Partidas', '', '', ALL)}
+    ${tile('<circle cx="12" cy="12" r="9"/><path d="M12 8l3.5 2.5-1.3 4.1H9.8L8.5 10.5z"/>', st.gp + st.gc, 'Gols presenciados', `${st.gp} pró · ${st.gc} contra`, '', GOLS)}
+    ${tile('<path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/>', u(x => x.est), 'Estádios', '', '', 'data-grupo="est"')}
+    ${tile('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>', u(x => obterPaisEstadio(x)), 'Países', '', '', 'data-grupo="pais"')}
+    ${tile('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>', u(x => x.t2), 'Adversários', '', '', 'data-grupo="adv"')}
+    ${tile('<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>', pct(st.ap), 'Aproveitamento', `${st.v * 3 + st.e} de ${st.j * 3} pontos`, '', ALL)}
     </div></div>`;
 }
 const gameRow = (x, extra) => `<button data-game="${x.id}" class="w-full text-left py-2 px-1 border-b border-slate-100 hover:bg-slate-50 flex gap-3 items-center">
@@ -490,7 +497,7 @@ function viewGame(id){
   const mando = {C:'Em casa', F:'Fora'}[x.cf.toUpperCase()] || x.cf;
   const rows = [['Campeonato',x.camp],['Rodada/Fase',x.fase],['Estádio',x.est],['Mando',mando],['Setor',x.setor],
     ['Público',x.pub ? fmtN(x.pub) : ''],['Técnico',x.tec],['Companhia',x.comp.join(', ')],['Classificado',x.clas],
-    ['Estado do adversário',x.uf],['País do adversário',x.pais],['Observação',x.obs]].filter(r => r[1]);
+    ['Estado do adversário',x.uf],['País',obterPaisEstadio(x)],['Observação',x.obs]].filter(r => r[1]);
   return {title:`${x.t1} x ${x.t2}`, html:`<div class="text-center mb-4">
     <div class="text-sm text-slate-500">${DIAS[x.d.getDay()]}, ${fmtD(x.d)}</div>
     <div class="disp text-5xl font-bold" style="color:${RC[x.r]}">${x.gp} × ${x.gc}</div>
@@ -498,13 +505,20 @@ function viewGame(id){
     ${goals ? `<div class="text-sm mb-3 rounded-lg bg-slate-50 p-3"><span class="text-slate-500">Gols:</span> ${goals}</div>` : ''}
     <dl class="text-sm divide-y divide-slate-100">${rows.map(r => `<div class="flex justify-between gap-4 py-1.5"><dt class="text-slate-500">${r[0]}</dt><dd class="text-right font-medium">${esc(r[1])}</dd></div>`).join('')}</dl>`};
 }
-const FK = {comp:(x,v) => x.comp.includes(v), est:(x,v) => x.est === v, tec:(x,v) => x.tec === v, adv:(x,v) => x.t2 === v, ano:(x,v) => String(x.d.getFullYear()) === v, camp:(x,v) => x.camp === v, uf:(x,v) => x.uf === v, pais:(x,v) => x.pais === v, dia:(x,v) => DIAS[x.d.getDay()] === v};
-const FL = {comp:'Companhia', est:'Estádio', tec:'Técnico', adv:'Adversário', ano:'Ano', camp:'Campeonato', uf:'Estado do adversário', pais:'País do adversário', dia:'Dia da semana'};
+const FK = {comp:(x,v) => x.comp.includes(v), est:(x,v) => x.est === v, tec:(x,v) => x.tec === v, adv:(x,v) => x.t2 === v, ano:(x,v) => String(x.d.getFullYear()) === v, camp:(x,v) => x.camp === v, uf:(x,v) => x.uf === v, pais:(x,v) => obterPaisEstadio(x) === v, todos:() => true, gols:x => x.gp + x.gc > 0, dia:(x,v) => DIAS[x.d.getDay()] === v};
+const FL = {comp:'Companhia', est:'Estádio', tec:'Técnico', adv:'Adversário', ano:'Ano', camp:'Campeonato', uf:'Estado do adversário', pais:'País', todos:'Histórico', gols:'Gols', dia:'Dia da semana'};
 function viewList(k, v, y){
   const l = G.filter(x => FK[k](x, v) && (!y || String(x.d.getFullYear()) === y)), st = stats(l);
   const box = (t, n, c) => `<div class="rounded-lg bg-slate-50 p-2 text-center"><div class="disp text-xl font-bold" ${c ? `style="color:${c}"` : ''}>${n}</div><div class="text-[11px] text-slate-500">${t}</div></div>`;
   return {title:v, html:`<p class="text-xs text-slate-500 mb-2">${FL[k]}${y ? ' · ' + y : ''} · ${l.length} ${l.length === 1 ? 'jogo' : 'jogos'}</p>
     <div class="grid grid-cols-4 gap-2 mb-3">${box('Vitórias', st.v, RC.V)}${box('Empates', st.e, RC.E)}${box('Derrotas', st.d, RC.D)}${box('Aprov.', pct(st.ap))}</div>${l.map(x => gameRow(x)).join('')}`};
+}
+function viewGrupo(k){
+  const CFG = {est:[x => x.est, ['Estádios', 'estádio', 'estádios']], pais:[obterPaisEstadio, ['Países', 'país', 'países']], adv:[x => x.t2, ['Adversários', 'adversário', 'adversários']]};
+  const [f, nome] = CFG[k];
+  const l = groupStats(G, f).sort((a,b) => b.j - a.j || String(a.k).localeCompare(String(b.k), 'pt-BR'));
+  return {title:nome[0], html:`<p class="text-xs text-slate-500 mb-2">${l.length} ${l.length === 1 ? nome[1] : nome[2]} · toque para ver os jogos</p>
+    ${l.map(s => `<button data-filter="${k}" data-val="${esc(s.k)}" class="w-full flex items-center justify-between gap-3 py-2 px-1 border-b border-slate-100 hover:bg-slate-50 text-sm text-left"><span class="font-medium">${esc(s.k)}</span><span class="text-slate-500 shrink-0">${s.j} ${s.j === 1 ? 'jogo' : 'jogos'} · ${pct(s.ap)}</span></button>`).join('')}`};
 }
 function go(v){ stack.push(v); drawModal(); }
 function drawModal(){
@@ -513,7 +527,7 @@ function drawModal(){
   document.body.style.overflow = v ? 'hidden' : '';
   if (!v) return;
   $('mBack').classList.toggle('hidden', stack.length < 2);
-  const r = v.t === 'game' ? viewGame(v.id) : v.t === 'player' ? viewPlayer(v.k, v.y) : v.t === 'list' ? viewList(v.k, v.v, v.y) : viewScorers();
+  const r = v.t === 'game' ? viewGame(v.id) : v.t === 'player' ? viewPlayer(v.k, v.y) : v.t === 'list' ? viewList(v.k, v.v, v.y) : v.t === 'grupo' ? viewGrupo(v.k) : viewScorers();
   $('mTitle').textContent = r.title; $('mBody').innerHTML = r.html; $('mBody').scrollTop = 0;
 }
 document.addEventListener('click', e => {
@@ -521,6 +535,7 @@ document.addEventListener('click', e => {
   if (t){ const box = t.closest('.xp'), on = box.dataset.open !== '1'; box.dataset.open = on ? '1' : '';
     box.querySelectorAll('.extra').forEach(el => el.classList.toggle('hidden', !on)); t.textContent = on ? 'Mostrar menos' : t.dataset.label; return; }
   const g = e.target.closest('[data-game]'); if (g) return go({t:'game', id:+g.dataset.game});
+  const o = e.target.closest('[data-grupo]'); if (o) return go({t:'grupo', k:o.dataset.grupo});
   const p = e.target.closest('[data-player]'); if (p) return go({t:'player', k:p.dataset.player, y:e.target.closest('#t2') ? anoSel : ''});
   const f = e.target.closest('[data-filter]'); if (f) return go({t:'list', k:f.dataset.filter, v:f.dataset.val, y:e.target.closest('#t2') ? anoSel : ''});
   if (e.target === $('modal') || e.target.closest('#mClose')){ stack = []; drawModal(); }
@@ -528,7 +543,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){ stack = []; drawModal(); }
-  if (e.key === 'Enter'){ const g = e.target.closest?.('article[data-game]'); if (g) g.click(); }
+  if (e.key === 'Enter'){ const g = e.target.closest?.('[role="button"]'); if (g) g.click(); }
 });
 
 // ============ EVENTOS ============
@@ -547,7 +562,7 @@ $('next').addEventListener('click', () => { page++; renderTabela(); });
 $('rankings').addEventListener('click', e => {
   const b = e.target.closest('[data-rank]'); if (!b) return;
   rankSort[b.dataset.rank] = b.dataset.mode;
-  const R = window._rk, T = {camp:'Por Campeonato', adv:'Por Adversário', uf:'Adversários por Estado', pais:'Adversários por País'};
+  const R = window._rk, T = {camp:'Por Campeonato', adv:'Por Adversário', uf:'Adversários por Estado', pais:'Por País'};
   $('rankings').innerHTML = ['camp','adv','uf','pais'].map(k => rankBlock(k, T[k], R[k])).join('');
 });
 
@@ -556,3 +571,5 @@ setInterval(load, 5 * 60 * 1000); // atualiza sozinho a cada 5 minutos
 </script>
 </body>
 </html>
+
+
